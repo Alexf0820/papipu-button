@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSans as geistSans } from "geist/font/sans";
+import { GeistMono as geistMono } from "geist/font/mono";
 
 import { GA_MEASUREMENT_ID, isGaEnabled } from "@/lib/gtag";
-import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -11,16 +11,6 @@ import {
 } from "@/lib/site";
 import { PageViewTracker } from "./components/PageViewTracker";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -66,7 +56,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const supabaseConfig = getSupabasePublicConfig();
+  const analytics = process.env.VERCEL_ENV === "production" && isGaEnabled();
 
   return (
     <html
@@ -75,7 +65,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         {children}
-        {isGaEnabled() ? (
+        {analytics ? (
           <>
             <script
               async
@@ -85,7 +75,7 @@ export default function RootLayout({
             <script
               suppressHydrationWarning
               dangerouslySetInnerHTML={{
-                __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_MEASUREMENT_ID}',{send_page_view:false});`,
+                __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_MEASUREMENT_ID}',{send_page_view:false,page_referrer:'',page_location:location.origin+(['/info','/contact'].includes(location.pathname)?location.pathname:'/'),page_path:['/info','/contact'].includes(location.pathname)?location.pathname:'/'});`,
               }}
             />
             {/* eslint-disable-next-line @next/next/no-sync-scripts -- analytics helper (gtag 経由) */}
@@ -93,20 +83,6 @@ export default function RootLayout({
             <PageViewTracker />
           </>
         ) : null}
-        <script
-          suppressHydrationWarning
-          dangerouslySetInnerHTML={{
-            __html: `window.__PapipuSupabaseConfig=${JSON.stringify(supabaseConfig)};`,
-          }}
-        />
-        {/* eslint-disable-next-line @next/next/no-sync-scripts -- tatakuna.js と同じ素の script 読み込み */}
-        <script src="/papipu-audio.js" suppressHydrationWarning />
-        {/* eslint-disable-next-line @next/next/no-sync-scripts -- tatakuna.js と同じ素の script 読み込み */}
-        <script src="/papipu-button.js" suppressHydrationWarning />
-        {/* eslint-disable-next-line @next/next/no-sync-scripts -- 世界カウンター（音声とは独立） */}
-        <script src="/papipu-counter.js" suppressHydrationWarning />
-        {/* eslint-disable-next-line @next/next/no-sync-scripts -- Milestone Card（音声・カウンター処理とは独立） */}
-        <script src="/papipu-milestone.js" suppressHydrationWarning />
       </body>
     </html>
   );
