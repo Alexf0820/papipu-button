@@ -1,136 +1,57 @@
 # PapipuButton
 
-Project PapipupePopcorn の第一弾作品。**One Button. One World.**
+**One Button. One World.** Project PapipupePopcorn の第一弾。世界共通の赤いボタンを一度押すと、確定後に世界累計が1増える。24桁のカウンターと1種類の音を使う。
 
-世界中のユーザーが同じ赤いボタンを押し、24桁の世界累計カウンターを増やす Web アプリです。Milestone Card（Bronze / Silver / Gold / World Record）や Save Image などの演出を備えています。
+[公開サイト](https://www.papipubutton.com/) · [Project PapipupePopcorn](https://4ppopcorn.com/)
 
-- 本番 URL: https://papipubutton.com
+## 1.1の動作
 
-## 技術スタック
+- 前に見た累計から増えている場合だけ、再訪時に差分を短く表示する。追加の定期通信は行わない。
+- 押した本人に返された確定番号とサイトのURLを共有できる。OS共有に対応しない端末ではコピー、さらに手動選択用のテキストに切り替わる。
+- ゾロ目などの節目で記念カードが開く。獲得画面は30秒で閉じ、最新の1枚は後から再表示できる。保存画像にもドメインを入れる。
+- ブラウザには最後に見た数と最新の記念番号を保存する。カードのランクは番号から復元する。保存できない環境でもその場で遊べる。
+- 画面表示は確認済みの最大値を維持し、記念カードは押下ごとの応答で判定する。確認できなかった加算は自動再送しない。再確認では累計の読み取りだけを行う。
+- 日本語環境ではOFUSE、その他の環境ではBuy Me a Coffeeに案内する。案内と問い合わせは日英を手動で切り替えることもできる。
 
-- Next.js (App Router)
-- Tailwind CSS
-- Supabase（世界カウンター）
-- Google Analytics 4（任意）
+## 開発とPreview
 
-## 環境変数
+Node.js 24で以下を実行する。
 
-`.env.local` に設定します。`.env.example` をコピーして利用してください。
-
-| 変数 | 必須 | 説明 |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | はい | Supabase プロジェクト URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | はい | Supabase anon key |
-| `NEXT_PUBLIC_GA_ID` | いいえ | GA4 Measurement ID（例: `G-XXXXXXXXXX`）。未設定時は GA を読み込まない |
-
-```bash
-cp .env.example .env.local
-```
-
-## Supabase SQL
-
-初回セットアップ時、Supabase SQL Editor で以下を実行してください。マイグレーションファイル: [`supabase/migrations/001_button_counter.sql`](supabase/migrations/001_button_counter.sql)
-
-```sql
-create table if not exists public.button_counter (
-  id integer primary key,
-  count bigint not null default 0,
-  updated_at timestamptz not null default now()
-);
-
-insert into public.button_counter (id, count)
-values (1, 0)
-on conflict (id) do nothing;
-
-create or replace function public.increment_counter()
-returns bigint
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  new_count bigint;
-begin
-  update public.button_counter
-  set
-    count = count + 1,
-    updated_at = now()
-  where id = 1
-  returning count into new_count;
-
-  if new_count is null then
-    raise exception 'button_counter row id=1 not found';
-  end if;
-
-  return new_count;
-end;
-$$;
-
-grant usage on schema public to anon, authenticated;
-grant select on table public.button_counter to anon, authenticated;
-grant execute on function public.increment_counter() to anon, authenticated;
-```
-
-## ローカル起動
-
-```bash
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-ブラウザで http://localhost:3000 を開きます。
+[ローカル画面](http://localhost:3000/) とVercel Previewではカウンターは端末内だけで動作し、GA4を読み込まない。初回は775。1回押すと共有、2回で777の銅カードを確認できる。カードから戻って「再訪を試す ＋23」を押すと、他の人が23回押した場合の差分を再現する。テスト用データは本番の保存領域とは別で、共有文と画像にもPreviewと記載する。
 
-その他コマンド:
+Vercel Previewでは問い合わせをフォームとAPIの両方で無効化する。ローカルで同じ条件にする場合は `VERCEL_ENV=preview` を指定する。開発時に本番の認証情報をコピーしない。
 
-```bash
+```sh
+npm test
 npm run lint
-npm run build
-npm run start
+VERCEL_ENV=preview npm run build
+npm audit
+npm audit --omit=dev
 ```
 
-## デプロイ前確認項目
+独立したPostgreSQLテストの手順は [Supabaseの移行手順](supabase/README.md) に記載。
 
-- [ ] `.env.local` / 本番環境変数に Supabase URL・anon key が設定されている
-- [ ] Supabase SQL が実行済みで `button_counter` に `id = 1` の行がある
-- [ ] ボタン押下でカウンターが増える（RPC `increment_counter` が 200 を返す）
-- [ ] iPhone Safari でボタン音が鳴る
-- [ ] Milestone Card が想定どおり表示される
-- [ ] Save Image / Web Share が動作する
-- [ ] OGP（title / description / url / siteName）が意図どおり
-- [ ] PWA manifest・favicon・アイコンが表示される
-- [ ] `NEXT_PUBLIC_GA_ID` を使う場合、GA イベントが記録される
-- [ ] `npm run lint` と `npm run build` が通る
+## 公開前の確認
 
-## 開発用ツール
+1. DB移行と公開の承認を確認し、[移行手順](supabase/README.md) に沿って既存累計を保全する。新旧双方の加算が共通の制限を通る。既存DBに初期SQLを再実行しない。
+2. 本番の読み取り用関数の動作を確認する。公開用のSupabase URLと公開可能な匿名キー、任意のGA4測定IDは [.env.example](.env.example) を参照。問い合わせ転送用のサーバー設定は [.env.contact.example](.env.contact.example) を参照。秘密鍵をクライアントに渡さない。
+3. 本番環境用にビルドする。Previewは本番と異なる静的ページを生成するため、検証用ビルドをそのまま本番に昇格させない。
+4. iPhone Safariで音、通常共有、カード画像の共有、画面復帰、連打と通信復帰を検証する。問い合わせの送信確認にはテスト用の送信先を用いる。動作確認だけのために本番の世界累計を増やさない。
 
-### Milestone 判定一覧
+## 主要ファイル
 
-ブラウザコンソールで:
+| 対象 | 実装 |
+| --- | --- |
+| ボタンと記念画面 | [PapipuApp](src/app/components/PapipuApp.tsx)・[Milestone](src/app/components/Milestone.tsx) |
+| 加算と再訪 | [counter.ts](src/lib/button/counter.ts) |
+| 共有と画像 | [share.ts](src/lib/button/share.ts)・[artwork.js](src/lib/button/artwork.js) |
+| 解析イベント | [papipu-analytics.js](public/papipu-analytics.js) |
+| 音の単独確認 | [sound-test.html](public/sound-test.html) |
+| 問い合わせ | [フォーム](src/components/contact-hub/contact-form.tsx)・[API](src/app/api/contact/route.ts) |
 
-```javascript
-window.PapipuMilestoneDebug.printTable()
-```
-
-### 音声切り分けページ
-
-`/sound-test.html` — React/Next を通さず HTML Audio のみで再生確認するページ。iPhone Safari の音声デバッグ用。**本番 UI からはリンクしていません。** 公開後も残しておくことを推奨します（トラブル時の切り分けに有用）。
-
-## ディレクトリ概要
-
-```
-public/
-  icons/icon.svg       # favicon / PWA アイコン
-  papipu-audio.js      # 音声再生（変更注意）
-  papipu-button.js     # ボタン UI アニメーション
-  papipu-counter.js    # Supabase カウンター
-  papipu-milestone.js  # Milestone Card
-  papipu-analytics.js  # GA4 イベント helper
-src/app/
-  layout.tsx           # OGP / PWA / スクリプト読み込み
-  manifest.ts          # Web App Manifest
-  components/PapipuApp.tsx
-```
-
-## License
-
-Private project — Project PapipupePopcorn
+© Project PapipupePopcorn
