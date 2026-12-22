@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { usePageLanguage } from "@/components/contact-hub/language";
 import { createCounter, format, initialState, type Card, type CounterConfig } from "@/lib/button/counter";
 import { invitation, sharePush } from "@/lib/button/share";
+import { createButtonSound } from "@/lib/button/sound";
 import Milestone from "./Milestone";
 
 type Moment = Card & { replay: boolean };
 
-export default function PapipuApp({ config }: { config: CounterConfig }) {
+export default function PapipuApp({ config, soundSrc }: { config: CounterConfig; soundSrc: string }) {
   const { language, english, ready } = usePageLanguage("en");
   const ja = !english;
   const [state, setState] = useState(initialState);
@@ -18,10 +19,24 @@ export default function PapipuApp({ config }: { config: CounterConfig }) {
   const [manual, setManual] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const session = useRef<ReturnType<typeof createCounter> | null>(null);
-  const sound = useRef<HTMLAudioElement>(null);
+  const media = useRef<HTMLAudioElement>(null);
+  const sound = useRef<ReturnType<typeof createButtonSound> | null>(null);
   const flash = useRef<HTMLSpanElement>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { total, own, increase, lastCard, problem } = state;
+
+  useEffect(() => {
+    if (!media.current) return;
+    const player = createButtonSound(media.current);
+    sound.current = player;
+    const onVisibility = () => { if (document.hidden) player.hide(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      sound.current = null;
+      player.dispose();
+    };
+  }, [soundSrc]);
 
   useEffect(() => {
     const current = createCounter(config, setState, card => {
@@ -44,16 +59,10 @@ export default function PapipuApp({ config }: { config: CounterConfig }) {
     };
   }, [config]);
 
-  function tap() {
+  function tap(event: MouseEvent<HTMLButtonElement>) {
     if (!session.current) return;
-    // Keep playback in the original tap event, including on iOS.
-    const audio = sound.current;
-    if (audio) {
-      try {
-        audio.currentTime = 0;
-        void audio.play().catch(() => {});
-      } catch { /* A muted or unavailable speaker must not prevent a push. */ }
-    }
+    // Only the native click commits a push, even when sound starts on pointerdown.
+    sound.current?.click(event.nativeEvent);
     void session.current.push();
     setCopied(false);
     setManual("");
@@ -100,9 +109,12 @@ export default function PapipuApp({ config }: { config: CounterConfig }) {
         <div className="papipu-stage">
           <div className="papipu-ring">
             <button id="tap-button" type="button" aria-label="Papipu Button" disabled={!hydrated}
-              className="papipu-button" onClick={tap} />
+              className="papipu-button"
+              onPointerDown={e => sound.current?.press(e)}
+              onPointerCancel={e => sound.current?.cancel(e.pointerId)}
+              onClick={tap} />
           </div>
-          <audio ref={sound} preload="none" src="/sounds/button-pop.m4a" />
+          <audio ref={media} preload="auto" src={soundSrc} />
         </div>
         <div className="papipu-caption">
           <p className="papipu-tagline" lang="en">One Button.<br />One World.</p>

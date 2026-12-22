@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import PapipuApp from "./components/PapipuApp";
 import type { CounterConfig } from "@/lib/button/counter";
 
@@ -18,5 +20,7 @@ function configuration(): CounterConfig {
 }
 
 export default function Home() {
-  return <PapipuApp config={configuration()} />;
+  // Inline this 3 KB sample at build time so even the first tap needs no audio request.
+  const pop = readFileSync(join(process.cwd(), "public/sounds/button-pop.m4a"));
+  return <PapipuApp config={configuration()} soundSrc={`data:audio/mp4;base64,${pop.toString("base64")}`} />;
 }
