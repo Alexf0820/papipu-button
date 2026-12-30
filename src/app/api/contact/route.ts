@@ -29,6 +29,8 @@ function parsePayload(value: unknown) {
 }
 
 export async function POST(request: NextRequest) {
+  // A preview never forwards personal data, even if production secrets are available.
+  if (process.env.VERCEL_ENV === "preview") return failure(503);
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
       request.headers.get("sec-fetch-site") === "cross-site" ||
       Number(request.headers.get("content-length") || 0) > MAX_BODY_BYTES) return failure(422);

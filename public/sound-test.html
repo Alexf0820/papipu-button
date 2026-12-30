@@ -41,11 +41,11 @@
   <body>
     <button
       type="button"
-      onclick="console.log('click'); playSound('/sounds/button-pop.m4a');"
+      onclick="document.getElementById('sample').play()"
     >
       Test Sound
     </button>
 
-    <script src="/papipu-audio.js"></script>
+    <audio id="sample" src="/sounds/button-pop.m4a" preload="none"></audio>
   </body>
 </html>

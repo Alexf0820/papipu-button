@@ -1,32 +1,27 @@
 (function () {
   "use strict";
 
-  var APP_NAME = "papipu_button";
+  var routes = ["/", "/info", "/contact"];
+  var ranks = ["normal", "bronze", "silver", "gold", "world-record"];
 
   function track(eventName, params) {
     if (typeof window.gtag !== "function") return;
+    var path = window.location.pathname;
+    if (routes.indexOf(path) === -1) return;
 
-    var payload = { app_name: APP_NAME };
-    var key;
-
-    if (params) {
-      for (key in params) {
-        if (
-          Object.prototype.hasOwnProperty.call(params, key) &&
-          params[key] != null
-        ) {
-          payload[key] = params[key];
-        }
-      }
-    }
-
+    // Never forward arbitrary event properties, URL parameters or referrer data.
+    var payload = {
+      app_name: "papipu_button",
+      page_path: path,
+      page_location: window.location.origin + path,
+      page_referrer: "",
+    };
+    if (params && ranks.indexOf(params.rank) !== -1) payload.rank = params.rank;
     window.gtag("event", eventName, payload);
   }
 
   function trackPageView() {
-    track("page_view", {
-      page_path: window.location.pathname,
-    });
+    track("page_view");
   }
 
   window.PapipuAnalytics = {
@@ -51,23 +46,15 @@
     },
   };
 
-  function bindSupportLink() {
-    var link = document.getElementById("papipu-support-link");
-    if (!link) return;
-
-    link.addEventListener("click", function () {
-      window.PapipuAnalytics.trackSupportClick({});
-    });
-  }
-
-  function init() {
-    trackPageView();
-    bindSupportLink();
-  }
-
+  // The footer is remounted when returning from Info or Contact.
+  document.addEventListener("click", function (event) {
+    if (event.target instanceof Element && event.target.closest("#papipu-support-link")) {
+      window.PapipuAnalytics.trackSupportClick();
+    }
+  });
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init, { once: true });
+    document.addEventListener("DOMContentLoaded", trackPageView, { once: true });
   } else {
-    init();
+    trackPageView();
   }
 })();
